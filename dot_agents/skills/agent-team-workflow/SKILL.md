@@ -39,7 +39,7 @@ description: "5つの開発フェーズ（Collect, Analyze, Define, Architect, I
 - コマンドは、対象リポジトリ内で必要な読み取り、編集、ビルド、テストに限ります。テスト用ローカルサーバーはQAに必要な場合のみ起動し、終了後に停止します。
 - 本番環境への変更、外部ユーザーへの連絡、データの削除、履歴を書き換えるGit操作（force push等）は実行しません。
 - Git操作は、開始時の作業ツリーを確認してから行います。既存のユーザー変更を上書き、削除、コミット対象へ混入させません。
-- ブランチ作成、コミット、リモートへのpush、Draft PR作成は本ワークフローで許可します。ただし、既存ブランチやPRとの衝突がある場合は別名を使用し、既存の作業を上書きしません。
+- ブランチ作成、コミット、リモートへのpush、Draft PR作成は本ワークフローで許可します。ただし、同じissueの作業ブランチ（`goal-issue-autopilot` が事前作成したものなど。運用共通ルール6）は再利用し、無関係な既存ブランチやPRと名前が衝突する場合だけ別名を使用します。いずれも既存の作業を上書きしません。
 - 必要なCLI、認証、権限が利用できない場合は、可能なローカル作業を進め、実行できなかった操作と理由を記録します。pushまたはDraft PR作成が必須のタスクでは、当該操作の前で停止して人間に依頼します。
 
 ## エージェントの強みと役割分担
@@ -59,6 +59,14 @@ description: "5つの開発フェーズ（Collect, Analyze, Define, Architect, I
 | **3** | **Define** | Claude Code (`claude`) | Codex (`codex`) | N/A | `automated-tests.md`, `agentic-tests.md`, `manual-tests.md` |
 | **4** | **Architect** | Claude Code (`claude`) | Codex (`codex`) | N/A | `system-design.md` |
 | **5** | **Implement** | Claude Code (`claude`) | Codex (`codex`) | Antigravity CLI (`agy`) | プロダクションコード, テストコード, `qa-report-step5.md` |
+
+### 成果物ディレクトリ
+
+上表の作業用成果物（`task-background.md`、`PRD.md`、`plan.md`、`automated-tests.md`、`agentic-tests.md`、`manual-tests.md`、`system-design.md`、`review-*.md`、`qa-report-step5.md`、各 `-attempt<M>.md`、`sources/`）は、すべてリポジトリ（worktree）ルート直下の **`agent-team/<issue-number>/`** に置きます。`.wf-<N>` や `.agent-workflow/` など、ほかの名前は使いません。issueが無い場合だけ `agent-team/<task-slug>/` とします。本書の成果物名は、このディレクトリからの相対パスです。エージェントへの依頼文には、成果物のパスを `agent-team/<N>/…` の形で毎回明記します。
+
+- タスク開始時（Step 1の前）にディレクトリを作り、同時に `agent-team/<issue-number>/sources/` を `.git/info/exclude` に登録します（worktreeでも `git rev-parse --git-path info/exclude` が示す共通のファイルです）。
+- コミットする: `sources/` 以外のすべて（レビュー用の記録として、納品時に実装とは別コミットにします。例: `docs: add agent-team workflow artifacts for #<N>`）。コミットしない: `sources/`。
+- 納品までは成果物が未追跡のまま残るため、`git add -A` / `git add .` は使いません。ステージするのは、変更したファイルのパスと `agent-team/<issue-number>/` を明示したものだけにします。
 
 ---
 
@@ -87,13 +95,15 @@ description: "5つの開発フェーズ（Collect, Analyze, Define, Architect, I
 4. **機密情報とソースデータの保護**:
    - 取得前に、ソースデータをローカル保存できるか確認します。認証情報、アクセストークン、個人情報、機密性の高い本文は、タスクに必要な最小範囲だけ扱います。
    - 機密性の高い生データは `sources/` に保存しません。保存が必要な場合は、機密情報を除去またはマスキングした最小限の抜粋を保存します。
-   - 保存したソースは `.git/info/exclude` に登録し、コミット前に `git status` とステージ済みファイルを確認します。除外設定だけを安全性の根拠にしません。
+   - 保存したソース（`agent-team/<N>/sources/`）は `.git/info/exclude` に登録し、コミット前に `git status` とステージ済みファイルを確認します。除外設定だけを安全性の根拠にしません。
    - PRやコミット対象の文書に、非公開ソースの本文、個人情報、認証情報を転載しません。必要な根拠は、公開可能な要約と取得日時、参照先で示します。
    - `task-background.md` から非公開のローカルファイルをリンクする場合は、リンク先がPR上で閲覧できないことを明記し、レビューに必要な根拠を公開可能な要約として記載します。
    - 機密情報が混入した可能性を排除できない場合は、ステージング・コミット・pushを保留し、人間に報告します。
 5. **Herdrペイン・リソース管理とエージェント起動コマンド**:
-   - タスク開始時に専用タブを1つ作成します。
-   - ステップごとに必要なペインを分割（`herdr pane split`）して該当エージェントを起動（`herdr agent start`）します。
+   - **事前確認**: Herdrを操作する前に `test "${HERDR_ENV:-}" = 1` で、Herdr管理下のペインで動いていることを確認します（`herdr` スキルの規則）。`1` でない場合（例: `goal-issue-autopilot` のバックグラウンドサブエージェント）は、フォーカス中の別セッションを外から操作せず、Herdrを一切操作しません。レビュー・QAを別エージェントで実施できないため、該当ステップをPASS扱いにせず、運用共通ルール1の「納品保留」として、理由、完了済み作業、再開条件（Herdr内での再実行）を報告します。
+   - **専用タブの許可**: `herdr` スキルは、ワークスペース・タブ・worktree・別cwdをユーザーの明示依頼なしに作ることを禁じています。本ワークフローの起動は、そのうち**専用タブ1つ**（とその中のペイン分割）についての明示的な許可とみなします。ワークスペース、worktree、別のcwdは作りません。
+   - タスク開始時に専用タブを1つ作成します（`herdr tab create --cwd "$PWD" --label "agent-team-<N>" --no-focus`）。
+   - ステップごとに必要なペインを分割（`herdr pane split --pane <ペインID> --direction <right|down> --cwd "$PWD" --no-focus`。方向は `herdr` スキルの基準で選びます）して該当エージェントを起動（`herdr agent start`）します。呼び出し元のフォーカスと作業ディレクトリを変えないため、`--cwd "$PWD"` と `--no-focus` は必ず付けます。
    - **エージェント起動オプションと初期化手順**:
      - **Codex (`codex`)**:
        - 自動承認で自律実行させるため、起動時に必ず `--approve-for-me` オプションを付与します。
@@ -118,15 +128,22 @@ description: "5つの開発フェーズ（Collect, Analyze, Define, Architect, I
          ```bash
          herdr agent start <agent-name> --kind claude --pane <pane-id> -- --permission-mode auto
          ```
+   - **レビュワー・QAの読み取り専用ルール**: Codexは `--approve-for-me` で自動承認されるため、レビュワーとQAへの依頼プロンプトには、毎回次を明記します（過去に監査役が使い捨てPRを勝手にcloseした）。「監査・検証だけを行い、GitHub上のPR・ブランチ・Issue・コメント・ラベルを含め、リポジトリ外の状態を一切変更しない（読み取りのみ。PRのclose、コメント投稿、push、ブランチ削除も禁止）。ローカルの実装・テスト・設計文書も変更せず、書き込むのは自分のレポート（`review-*.md` / `qa-report-*.md`）とQAのテスト実行が出す一時出力だけ。問題は修正せず指摘としてレポートに書く」。
    - **待機ルール（トークン節約）**: ペインの出力を繰り返し読んで完了を確認しません。確認のたびに、オーケストレーターの文脈全体が再読込されるためです。
-     - 作業やレビューの依頼は `herdr agent prompt <agent-name> "<ファイルを読んで従う旨の指示>" --wait --timeout <ms>` で送り、`idle` / `done` / `blocked` になるまで1回で待ちます。長い作業では `--timeout` を長めに指定します。
+     - 作業やレビューの依頼は `herdr agent prompt <agent-name> "<ファイルを読んで従う旨の指示>" --wait --timeout <ms>` で送り、`idle` / `done` / `blocked` になるまで1回で待ちます。長い作業では `--timeout` を長めに指定します。`--timeout` は `--wait` とセットでないと拒否され、その場合プロンプトも送られません。
+     - ツールの前面実行は10分で打ち切られ、macOSには `timeout` コマンドもありません。数分以上かかる待機（`--wait`、`herdr agent wait`）は必ず `run_in_background` で実行し、`--timeout` は30〜50分など長めにします。
      - `timeout` になった場合は、`herdr agent get <agent-name>` で状態を1回確認し、`working` なら `herdr agent wait <agent-name>` で再度待ちます。`blocked` の場合だけ `herdr agent read` で内容を確認します。
      - 結果は、完了後に成果物ファイル（`review-step<N>.md` の先頭行など）を1回だけ読みます。待機中に `sleep` と `pane read` を繰り返しません。
+     - **`--wait` の戻りを成果物の完成と見なさない**: `--wait` が早く戻ったり `done` で戻ったりしても、成果物が更新されていないことがあります（Antigravityは自分のバックグラウンドタスクの完了待ちで一瞬 `idle` / `done` になります。`herdr` スキルの通り、AntigravityとGrokは背景タスクが動いたまま `idle` になりえます。Macのスリープで作業が中断されても `done` で戻ります）。戻ったら、成果物の存在と更新時刻（`stat`）を確認します。
+       - 未更新で `herdr agent get` が `working`、またはAntigravityの場合は、プロンプトを再送せず、「成果物の出現または `blocked`」を待つ処理を `run_in_background` で続けます。
+       - 未更新のまま `idle` / `done` で止まっている場合は、`herdr agent read` で原因（`API Error: … went to sleep` など）を1回だけ確認し、同じ依頼を「中断したのでやり直し。途中でもファイルへ段階的に保存する」旨を添えて再送します。
+     - **古いレビュー結果を読まない**: `review-*.md` / `qa-report-*.md` は前回ラウンドの結果が残っていることがあります（`--wait` のタイムアウト後は特に）。先頭行の `STATUS:` を信用する前に、(1) `herdr agent get <agent-name>` が `working` でない、(2) 更新時刻が今回の依頼の送信より新しい、(3) 本文が今回の対象（ステップ、`attempt<M>`、Addendum名など）を指している、の3点をすべて確認します。1つでも満たさなければPASSとして扱いません。再レビュー・再テストの依頼前に、前回のレポートを運用共通ルール3の手順で `-attempt<M>` へ退避しておくと、新しい結果が出るまでファイルが存在せず誤読を防げます。
      - 複数のペインで並行して作業できる場合は、それぞれに依頼を送ってからまとめて待ちます。
    - ステップ完了（PASS）時に該当ステップのペインをクローズし、メモリ・トークン消費とコンテキスト肥大化を防止します（成果物はファイル経由で引き継がれます）。
 6. **Gitブランチ運用**:
-   - タスク開始時に専用のフィーチャーブランチ（`feature/<task-name>`）を自動作成します。
-   - Step 5の全検証完了後、機密情報とユーザーの既存変更を除く成果物（ドキュメント群、実装コード、テストコード、QAレポート、レビューログ）をコミットし、リモートへプッシュしてDraft PRを作成します。
+   - ブランチ名は `<type>/<issue-number>-<slug>` です（リポジトリ規約 `docs/style/git-conventions.md`。issueがある場合は番号が必須）。`<type>` は `feat` / `fix` / `chore` から作業内容に近いもの、`<slug>` は小文字・数字・ハイフンだけの短い説明にします。issueが無い場合だけ `<type>/<slug>` とします。
+   - 現在のブランチが同じissueの作業ブランチとして既にある場合（`goal-issue-autopilot` が `gh issue develop` で事前作成した `feat/<N>` など）は、**そのブランチを再利用**し、別のブランチを作りません（`<slug>` が無い名前でもリネームしません）。ブランチが無い場合だけ、タスク開始時に上記の名前で作成します。
+   - Step 5の全検証完了後、機密情報とユーザーの既存変更を除く成果物（`agent-team/<issue-number>/` 配下のドキュメント群・レビューログ・QAレポート、実装コード、テストコード）をコミットし、リモートへプッシュしてDraft PRを作成します。成果物ディレクトリはレビュー用にコミットするもので、マージ前にユーザーが削除する運用です（過去の例: issue #13278、#12504。追加コミットと削除コミットが履歴に残っています）。
 
 ---
 
@@ -214,34 +231,42 @@ description: "5つの開発フェーズ（Collect, Analyze, Define, Architect, I
 
 Step 5のレビューが `STATUS: PASS` に達したら、オーケストレーターは以下の納品処理を実行します:
 
-1. `sources/` が `.git/info/exclude` によってGit管理から除外されていることを再確認します。
-2. コミット前に変更ファイルとステージ済みファイルを確認し、依頼された変更、生成した成果物、レビュー・QAレポートだけを含めます。ユーザーの既存変更、`sources/`、秘密情報を含むファイルがあればコミットを保留します。
-3. 適用するステップがすべてPASSし、保留中の重大判断がなく、コミット対象に機密情報が含まれないことを確認してから、成果物をステージングしてコミットします。
-4. リモートブランチへプッシュ: `git push -u origin feature/<task-name>`
-5. GitHub CLI (`gh`) を使用して **Draft PR** を作成します:
+1. `agent-team/<issue-number>/sources/` が `.git/info/exclude` によってGit管理から除外されていることを再確認します。
+2. コミット前に変更ファイルとステージ済みファイルを確認し、依頼された変更、生成した成果物（`agent-team/<issue-number>/`）、レビュー・QAレポートだけを含めます。`git diff --cached --name-only` に `sources/` が出ないことも確認します。ユーザーの既存変更、`sources/`、秘密情報を含むファイルがあればコミットを保留します。
+3. 適用するステップがすべてPASSし、保留中の重大判断がなく、コミット対象に機密情報が含まれないことを確認してから、成果物をステージングしてコミットします。コミットメッセージはConventional Commits形式で、attributionのtrailerを付けます。
+4. リモートブランチへプッシュ: `git push -u origin <運用共通ルール6のブランチ名>`
+5. GitHub CLI (`gh`) を使用して **Draft PR** を作成します（Draft以外では作らず、ready for reviewにもしません）。タイトルと本文はリポジトリの `.github/pull_request_template.md`（Refs / Description / Additional information）に従い、ラベル `claude-code` を付けます。
+   - タイトルは `<type>[(<scope>)]: <task-title>`（Conventional Commits）です。`<type>` は作業内容から決め、`feat` 固定にしません: 新機能 `feat`、バグ修正 `fix`、ドキュメントのみ `docs`、テストのみ `test`、リファクタ `refactor`、性能改善 `perf`、CI `ci`、ビルド `build`、その他 `chore`。
+   - `Refs` には対象issueのリンク（`Refs #<N>` またはURL）と、関連PR・Notion等を書きます。issueが無い場合だけ `N/A` とします。
+   - 作業用成果物へのリンクは、相対パス（`./PRD.md`）ではなく、納品コミットのパーマリンク `https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<issue-number>/<file>` にします（`gh repo view --json url -q .url` と `git rev-parse HEAD`）。成果物ディレクトリはマージ前に削除されるため、本文にその旨も書きます。
    ```bash
-   gh pr create --draft --title "feat: <task-title>" --body-file - << 'EOF'
-   ## Summary
-   <!-- task-background.md からの背景要約 -->
+   gh pr create --draft --label claude-code --title "<type>[(<scope>)]: <task-title>" --body-file - << 'EOF'
+   ### Refs
+   Refs #<N>
+   <!-- 関連PR、Notion等があれば併記。issueが無ければ N/A -->
 
-   ## Requirements & Design
-   - PRD: [PRD.md](./PRD.md)
-   - System Design: [system-design.md](./system-design.md)
-   - Test Specs: [automated-tests.md](./automated-tests.md) / [agentic-tests.md](./agentic-tests.md)
+   ### Description
+   <!-- task-background.md からの背景要約（なぜ必要か）と、変更内容（何を変えたか） -->
 
-   ## QA & Test Evidence
+   作業用成果物（`agent-team/<N>/`）はレビュー用にコミットしており、マージ前にユーザーが削除します:
+   - PRD: [PRD.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/PRD.md)
+   - System Design: [system-design.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/system-design.md)
+   - Test Specs: [automated-tests.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/automated-tests.md) / [agentic-tests.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/agentic-tests.md)
+
+   ### Additional information
+   **QA & Test Evidence**
    - Automated & Agentic Tests: **STATUS: PASS**
-   - 詳細エビデンス: [qa-report-step5.md](./qa-report-step5.md) 参照
-   - 最終コード監査: [review-step5.md](./review-step5.md) (Codex Review: PASS)
+   - 詳細エビデンス: [qa-report-step5.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/qa-report-step5.md) 参照
+   - 最終コード監査: [review-step5.md](https://github.com/<owner>/<repo>/blob/<commit-sha>/agent-team/<N>/review-step5.md) (Codex Review: PASS)
 
-   ## Open Non-blocking Findings
+   **Open Non-blocking Findings**
    <!-- レビュー・QAの [non-blocking] 指摘の件数と内容。なければ「なし」 -->
 
-   ## Manual Verification Checklist (Human QA)
+   **Manual Verification Checklist (Human QA)**
    以下はマージ前または本番リリース前に人間が手動で確認すべき項目です（manual-tests.md より抽出）:
    - [ ] <手動確認項目1>
    - [ ] <手動確認項目2>
    EOF
    ```
-   軽量版では、`Requirements & Design` の PRD / System Design / Test Specs の行を、`plan.md` へのリンク1行に置き換えます。
+   軽量版では、`Description` 内の PRD / System Design / Test Specs の行を、`plan.md` へのリンク1行に置き換えます。
 6. ユーザーに完了報告とPRのURLを提示して終了します。
