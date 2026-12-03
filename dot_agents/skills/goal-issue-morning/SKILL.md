@@ -31,7 +31,7 @@ description: 毎朝の勤務開始時に、今期の3つのゴールissue(sub-is
 
 ### 1. 収集(軽量スキャン・毎回必須)
 
-- `gh api graphql` で階層ごとにBFSする。1クエリで全階層をネストすると `MAX_NODE_LIMIT_EXCEEDED`(50万ノード)で失敗するため、1階層ずつ、20 issueを alias(`i123: issue(number:123){...}`)で1クエリにまとめる。ヘッダ `GraphQL-Features: sub_issues` を付ける。issueごとに `gh issue view` を回さない。取得項目: number, title, state, labels, assignees, updatedAt, `subIssues(first:100){totalCount pageInfo{hasNextPage} nodes{number}}`。`hasNextPage` が true なら続きを取る。
+- `gh api graphql` で階層ごとにBFSする。1クエリで全階層をネストすると `MAX_NODE_LIMIT_EXCEEDED`(50万ノード)で失敗するため、1階層ずつ、20 issueを alias(`i123: issue(number:123){...}`)で1クエリにまとめる。ヘッダ `GraphQL-Features: sub_issues` を付ける。issueごとに `gh issue view` を回さない。取得項目: number, title, state, labels, assignees, updatedAt, `subIssues(first:100){totalCount pageInfo{hasNextPage} nodes{number state}}`, `blockedBy(first:20){totalCount pageInfo{hasNextPage} nodes{number state}}`(GitHub標準の「blocked by」関係。ラベルとは別の信号)。`hasNextPage` が true なら続きを取る(`blockedBy` で続きを取れない場合は、そのチケットを「着手可否が不確か」として扱う)。
 - 紐づくPRは `closedByPullRequestsReferences` だけでは「閉じる」関係しか拾えない。`timelineItems(itemTypes:[CONNECTED_EVENT,CROSS_REFERENCED_EVENT])` も併用してPR参照を拾う。
 - 各PRについて state, isDraft, reviewDecision, statusCheckRollup, reviewRequests, updatedAt, および最新レビュアー・承認状態(`latestOpinionatedReviews` または `reviews` の `author.login` と `state`)を取る。BotのApproveと人間のApproveを区別できるようにする。
 - PRのcloseとissueのcloseは連動すると仮定しない。
@@ -49,6 +49,7 @@ description: 毎朝の勤務開始時に、今期の3つのゴールissue(sub-is
 ### 3. 判定
 
 - active `needs-human` ごとに: 必要な人間の判断/アクション、待っている人/もの、ブロックしている親・ゴール、待つ間にエージェントが安全にできる準備作業。
+- `blockedBy` に open なissueを持つチケットも、`needs-human` が無くてもブロックされているものとして扱う(closedなブロッカーは無視)。ブロッカー側のIDを含めて報告する。
 - **PRのマージ判定 & アクション提案**:
   - BotのApproveだけではマージ可能と判断しない。
   - マージを提案できる条件: open かつ non-draft、CIパス(statusCheckRollupが成功)、changes requestedなし、かつ**必須レビュアー全員のApprove完了**。
@@ -78,13 +79,19 @@ description: 毎朝の勤務開始時に、今期の3つのゴールissue(sub-is
   "generated_at": "ISO8601",
   "blockers": [
     { "issue": "#123", "goal": "#12452", "path": ["#12452", "#200", "#123"],
-      "needs_human_label": true, "human_action": "…", "blocks": ["#124"] }
+      "needs_human_label": true, "human_action": "…", "blocks": ["#124"], "blocked_by": [] },
+    { "issue": "#125", "goal": "#12452", "path": ["#12452", "#200", "#125"],
+      "needs_human_label": false, "human_action": null, "blocks": [], "blocked_by": ["#126"] }
   ],
   "candidates": [ { "issue": "#130", "updated_at": "ISO8601" } ]
 }
 ```
 
-`candidates` は open・未ブロック・着手可能なleafチケット。
+`blockers` には、active な `needs-human` のチケットに加え、open な `blockedBy` を持つチケット(2件目の例: `needs_human_label: false`、`blocked_by` に open なブロッカーを列挙)も記録する。
+
+`candidates` は、open かつ着手可能な**leafチケット**。定義(`goal-issue-autopilot` と共通):
+- **leaf** = open な sub-issue を持たない(`subIssuesSummary.total == completed`、または `subIssues` の全ノードが CLOSED)。親チケットは `candidates` に入れない。
+- **未ブロック** = open な `blockedBy` が無い、かつ自身と依存先(`blockedBy` のissueと本文で明示された依存)に active な `needs-human` が無い、かつ `blockers` に載っていない。
 
 ## 出力の絞り込み(作業中のトークン節約)
 
