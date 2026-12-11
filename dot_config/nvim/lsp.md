@@ -13,6 +13,7 @@ Neovim 0.11+ のネイティブ LSP 機構 (`vim.lsp.config` / `vim.lsp.enable`)
 | :--- | :--- | :--- | :--- |
 | **TypeScript / JS / Vue (Script)** | `vtsls` | 高速・高機能なTSサーバー。Vue Hybrid Modeプラグイン (`@vue/typescript-plugin`) を介して `.vue` SFC 内の `<script>` も担当 | 採用 |
 | **Vue (Template / CSS)** | `vue_ls` | Volar (Hybrid Mode 有効)。テンプレートと CSS 領域のみを担当 | 採用 |
+| **Vue (Template HTML Lint)** | `vue_html_bridge` | `@vue-html-bridge/language-server`。`.vue` テンプレートを静的 HTML 展開し Markuplint で検証 | 採用 |
 | **HTML / Template** | `html` | HTMLファイルおよび chezmoi の Go-template (`.tmpl`, `gotmpl`) の補完・構文解析 | 採用 |
 | **CSS / SCSS** | `cssls` | `<style>` タグや `.css` ファイル内の補完・検証 | 採用 |
 | **Go** | `gopls` | Go言語公式LSP。補完、定義ジャンプ、import 自動管理 | 採用 |

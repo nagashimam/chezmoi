@@ -40,7 +40,7 @@ brew install datadog-labs/pack/pup
 curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash
 
 mise use -g node@lts
-mise exec -- npm i -g skills
+mise exec -- npm i -g skills @vue-html-bridge/language-server
 mise exec -- npx skills add herdrdev/herdr --skill herdr -g
 
 herdr integration install codex
