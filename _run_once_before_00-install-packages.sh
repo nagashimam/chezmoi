@@ -37,7 +37,7 @@ casks=(
 
 brew tap datadog-labs/pack
 brew install datadog-labs/pack/pup
-brew install googleworkspace-cli
+curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash
 
 mise use -g node@lts
 mise exec -- npm i -g skills
