@@ -73,3 +73,5 @@ require("navigation")
 -- Not a lazy.nvim plugin spec, so it's required directly rather than placed
 -- under lua/plugins/ (which lazy.setup("plugins") expects to be spec files).
 require("herdr-context")
+
+vim.keymap.set("i", "jj", "<Esc>", { desc = "Exit insert mode" })
