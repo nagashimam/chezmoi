@@ -12,7 +12,7 @@ per host), convert to `config.toml.tmpl` at that point.
 
 ## Verified against real docs (https://herdr.dev/docs/config-reference/,
 https://herdr.dev/docs/configuration/)
-- `keys.prefix` (string, default `"ctrl+b"`) — real field, kept as `"ctrl+t"` per the user's original preference.
+- `keys.prefix` (string, default `"ctrl+b"`) — real field, set to `"ctrl+h"` (changed from `"ctrl+;"` to avoid colliding with zoom shortcuts on WSL Ubuntu/JIS keyboards during Japanese input; pressing `ctrl+h` twice sends a literal `Ctrl+H` to the active pane).
 - `theme.name` (string, default `"catppuccin"`) — real, and `"catppuccin"` is the documented default value itself, so it's a safe known-good value.
 - `ui.mouse_capture` (bool, default `true`) — **this is the real field name**. The original draft report used `mouse_support`, which does not appear to exist — corrected here.
 - `ui.sidebar_width` / `sidebar_min_width` / `sidebar_max_width` (ints, defaults 26/18/36) — real.
