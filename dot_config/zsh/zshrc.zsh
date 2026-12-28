@@ -21,7 +21,8 @@ setopt HIST_REDUCE_BLANKS HIST_IGNORE_SPACE HIST_SAVE_NO_DUPS
 unsetopt INC_APPEND_HISTORY INC_APPEND_HISTORY_TIME
 
 bindkey -v
-KEYTIMEOUT=10
+bindkey -M viins 'jj' vi-cmd-mode
+KEYTIMEOUT=20
 unsetopt FLOW_CONTROL
 
 if (( $+commands[nvim] )); then
@@ -83,7 +84,7 @@ zle -C next-tags complete-word _next_tags
 # A compact, built-in alternative to a which-key menu.  It deliberately uses
 # ZLE's message area, so it has no startup cost or additional dependency.
 zsh-key-help() {
-  zle -M $'Zsh shortcuts — Esc: normal mode | i/a: insert mode\n  Ctrl-P / Ctrl-N  prefix history search    Ctrl-R  history search\n  Ctrl-T  fd + fzf file search (.gitignore respected)\n  Ctrl-F  accept suggestion    Ctrl-Q  keep command and start a new line\n  Ctrl-X Ctrl-E  edit buffer in $EDITOR\n  Ctrl-X h  completion help    Ctrl-X n  next completion group\n  Ctrl-X m  most recent file   Ctrl-X /  history completion\n  Ctrl-X ?  show this help'
+  zle -M $'Zsh shortcuts — Esc / jj: normal mode | i/a: insert mode\n  Ctrl-P / Ctrl-N  prefix history search    Ctrl-R  history search\n  Ctrl-T  fd + fzf file search (.gitignore respected)\n  Ctrl-F  accept suggestion    Ctrl-Q  keep command and start a new line\n  Ctrl-X Ctrl-E  edit buffer in $EDITOR\n  Ctrl-X h  completion help    Ctrl-X n  next completion group\n  Ctrl-X m  most recent file   Ctrl-X /  history completion\n  Ctrl-X ?  show this help'
 }
 zle -N zsh-key-help
 

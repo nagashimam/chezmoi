@@ -63,6 +63,25 @@ return {
         desc = "Git Branches",
       },
       {
+        "<leader>gd",
+        function()
+          vim.ui.input({
+            prompt = "Git Diff base (empty = working tree, e.g. HEAD~1 / origin/main): ",
+          }, function(input)
+            if input == nil then
+              return
+            end
+            local base = vim.trim(input)
+            if base == "" then
+              Snacks.picker.git_diff()
+            else
+              Snacks.picker.git_diff({ base = base })
+            end
+          end)
+        end,
+        desc = "Git Diff (Pick Base)",
+      },
+      {
         "<leader>gg",
         function()
           Snacks.lazygit()

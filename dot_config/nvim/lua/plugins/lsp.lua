@@ -11,6 +11,7 @@ return {
             "vue_ls",
             "html",
             "cssls",
+            "emmet_language_server",
             "gopls",
             "lua_ls",
             "eslint",
@@ -69,6 +70,9 @@ return {
       -- CSS LSP
       vim.lsp.config("cssls", {})
 
+      -- Emmet LSP (HTML/CSS/Vue abbreviations)
+      vim.lsp.config("emmet_language_server", {})
+
       -- Go LSP
       vim.lsp.config("gopls", {})
 
@@ -106,6 +110,19 @@ return {
       })
       if vim.fn.executable("rumdl") == 1 then
         vim.lsp.enable("rumdl")
+      end
+
+      -- Vue HTML Bridge LSP (Markuplint diagnostics & hover for .vue templates)
+      vim.lsp.config("vue_html_bridge", {
+        cmd = { "vue-html-bridge-language-server", "--stdio" },
+        filetypes = { "vue" },
+        root_markers = { ".vue-html-bridge.json", "package.json", "tsconfig.json", ".git" },
+        init_options = {
+          workspaceTrusted = true,
+        },
+      })
+      if vim.fn.executable("vue-html-bridge-language-server") == 1 then
+        vim.lsp.enable("vue_html_bridge")
       end
 
       -- Keymaps and Format on Save on LspAttach
