@@ -13,7 +13,7 @@ onboarding = false
 # Apply changes without restarting: herdr server reload-config
 
 [keys]
-prefix = "ctrl+;"
+prefix = "ctrl+h"
 reload_config = "prefix+c"
 
 # panes (sub prefix: shift)
